@@ -20,6 +20,10 @@ npm test
 npm test -- --watchAll=false                 # single run (CI)
 npm test -- -t "budget"                      # single test by name
 
+# Server checks on the real server, no network (share link; ETF exposure)
+npm run test:share
+npm run test:exposure
+
 # Production build + serve (server serves ../build if present)
 npm run build && npm start                   # npm start = node server/server.js
 
@@ -30,7 +34,7 @@ docker compose up --build --remove-orphans
 MIGRATE_USER_ID=<uuid> node scripts/migrate.js
 ```
 
-The pure, unit-tested core is five modules — [rebalance.js](src/rebalance.js), [transactions.js](src/transactions.js), [metrics.js](src/metrics.js), [tax.js](src/tax.js), [cashflow.js](src/cashflow.js) — each with a sibling `*.test.js`. **Put new financial logic in one of them, never inside `App.js`**: `App.js` is untestable in practice, and a wrong number there looks exactly like a right one.
+The pure, unit-tested core is six modules — [rebalance.js](src/rebalance.js), [transactions.js](src/transactions.js), [metrics.js](src/metrics.js), [tax.js](src/tax.js), [cashflow.js](src/cashflow.js), [exposure.js](src/exposure.js) — each with a sibling `*.test.js`. **Put new financial logic in one of them, never inside `App.js`**: `App.js` is untestable in practice, and a wrong number there looks exactly like a right one.
 
 ## Architecture
 
@@ -93,6 +97,26 @@ Rates are measured on *total* income (salary + extra), and aggregate rates are r
 #### [src/tax.js](src/tax.js) — Italian tax
 
 Uses **LIFO** lots (the regime amministrato criterion), deliberately different from the average cost used elsewhere to display performance. The rule that makes the module necessary: ETF gains are *redditi di capitale* and ETF losses are *redditi diversi*, so **they do not offset each other** — a year can close with +1000 and −1000 and still owe 260 €. Losses enter a four-year carry-forward pool, oldest spent first.
+
+#### [src/exposure.js](src/exposure.js) — look-through exposure
+
+Combines the composition of every ETF into one: companies, sectors, countries. Weights are **market value** (`lastPrice × quantity`) over the value of the ETFs that have data, never share counts; `scale` converts to net worth (`null` on a zero denominator). An ETF without data leaves the denominator and is declared in `coverage`, never silently counted as zero.
+
+- **Company identity** (`assignKeys`): alias table (Alphabet A/C, Samsung ordinary/preferred, TSMC share/ADR…) → first 8 ISIN characters for US/CA → same ISIN or same normalized name for the rest. A US and a foreign security sharing a name are *not* merged unless they are in the alias table: two rows for one company beat one row for two.
+- **Certainty**: JustETF publishes only each fund's top 10, so a company missing from a list may weigh up to that fund's tenth holding (0 when the fund holds no more than what is listed). `certain` is true only if the company would stay in the top 10 in the worst case, including companies never seen anywhere. Company weights are therefore lower bounds — keep the ≈ marker and its explanation.
+- **Taxonomy**: JustETF's English names (the FactSet sectors, plus GICS variants) map to Italian labels, and the label is the merge key; unknown names pass through unchanged. "Other" is never redistributed, always last, and absorbs whatever is missing to 100.
+- **What is queried** (`exposureAssets`): assets with a value and a valid ISIN (check digit included), except the Crypto, Oro, Commodity and Azione classes; `goldEtf` is not in `assets`. Single stocks are not supported yet and are declared as excluded. **Bond** ETFs count for countries and sectors; their issuers are not companies and stay out of the ranking, but the fund stays in the denominator.
+
+[src/Exposure.jsx](src/Exposure.jsx) is the first card of the Analisi tab (import it with its extension: on case-insensitive disks `./Exposure` resolves to `exposure.js`). `useExposure` lives in `App` so data survives tab switches; it fetches only while the tab is open, one request per ISIN, keyed on the ISIN set — price refreshes only recompute. Exposure data never enters the config or the auto-save.
+
+### ETF composition source
+
+`GET /api/exposure?isin=[&refresh=1]` ([server/exposure.js](server/exposure.js)) is public like `/api/quote`: no user data, and the shared view needs it. It scrapes the English JustETF profile page (`data-testid` attributes) and, when the page offers "Show more", two Wicket calls that need the page's session cookies — node-fetch v2 does not keep them, so they are carried by hand. If expansion fails the visible rows are used and the record is `partial`.
+
+- **Doubtful data is a failed read, never stored.** `status: "none"` (gold ETCs, Bitcoin ETPs) requires positive proof that the page is that ISIN's profile; a block page, a redirect or a changed structure must throw. Percentages, the declared top-10 total and the ~100% sums are validated first.
+- Archive: table `etf_exposure` (Supabase, RLS on with no policies, service role only) or `data/exposure.json` (legacy), behind an in-memory cache. **The archive is optional**: with the table missing the server warns once, runs from memory, and starts saving by itself once the table exists.
+- TTL 7 days (1 day if `partial`); `refresh=1` re-reads only data older than 24 h; upstream failure → last good record with `stale: true`, or 502 if there is none; failures are cached for 2 minutes. At most 2 ETFs are read at once, 25 s each, so six ETFs on a cold start answer within 75 s even in the worst case, under the usual 100 s hosting-proxy limit: re-check that sum before raising a timeout.
+- The file must stay directly in `server/` — the Dockerfile copies only `server/*.js`. Fixtures live in `scripts/fixtures/` and are test-only.
 
 ### Price sources
 

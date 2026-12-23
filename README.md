@@ -2,6 +2,10 @@
 
 Dashboard completa per monitorare investimenti finanziari: ETF, azioni, startup, private equity e liquidità.
 
+Nella tab **Analisi** la card **Esposizione reale** combina la composizione di tutti gli ETF (dati JustETF) e mostra le prime 10 società, i settori e i Paesi dell'intero portafoglio.
+
+> **Con Supabase**: riesegui [supabase/schema.sql](supabase/schema.sql) nel SQL Editor per creare la tabella `etf_exposure` (è idempotente). Senza, la card funziona lo stesso, ma a ogni riavvio del server rilegge i dati da JustETF.
+
 ---
 
 ## 🚀 Avvio rapido con Docker

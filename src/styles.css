@@ -564,6 +564,35 @@ span.section-title { margin: 0; }
 .alloc-pct  { color: var(--muted); text-align: right; }
 .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
 
+/* =================== ESPOSIZIONE REALE (tab Analisi) =================== */
+.exp-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 var(--s-5);
+  border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.exp-summary > div { padding: var(--s-4); min-width: 0; }
+.exp-summary > div + div { border-left: 1px solid var(--line); }
+.exp-summary dt { font-size: var(--t-label); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exp-summary dd { margin: var(--s-1) 0 0; font: 500 var(--t-h3)/1.2 var(--font-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
+.exp-col { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.exp-col .seg-bar { margin: var(--s-3) 0; }
+.exp-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); }
+.exp-legend .alloc-row { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.exp-legend .alloc-row:nth-child(2) { border-top: 0; }
+.exp-list { list-style: none; margin: var(--s-1) 0 0; padding: 0; }
+.exp-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 56px; align-items: center; gap: var(--s-3);
+  min-height: 46px; border-top: 1px solid var(--line); font-size: var(--t-small);
+}
+.exp-row:first-child { border-top: 0; }
+.exp-row--rest { min-height: 40px; color: var(--muted); }
+.exp-row--rest .exp-body { grid-column: 2; }
+.exp-rank { color: var(--muted); }
+.exp-line { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; }
+.exp-meta { margin-left: auto; font-size: var(--t-label); color: var(--muted); white-space: nowrap; }
+.exp-approx { color: var(--warn); font-weight: 500; }
+.exp-track { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.exp-track > i { display: block; height: 100%; border-radius: 2px; }
+
 /* =================== RISCHIO =================== */
 .risk-card {
   display: flex; flex-direction: column; gap: var(--s-2);
@@ -1250,6 +1279,12 @@ input[type="date"].field-input::-webkit-calendar-picker-indicator { opacity: .6;
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-4 > .kpi-hero { grid-column: 1 / -1; }
   .grid-3.risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .exp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exp-summary > div:nth-child(3) { border-left: 0; }
+  .exp-summary > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .exp-actions { width: 100%; }
+  .exp-legend { grid-template-columns: minmax(0, 1fr); }
+  .exp-legend .alloc-row:nth-child(2) { border-top: 1px solid var(--line); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .section-card { padding: var(--s-4); }
   .table-wrap { margin-left: 0; margin-right: 0; }

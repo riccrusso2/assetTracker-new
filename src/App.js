@@ -44,6 +44,9 @@ import {
   planVsActual, cumulativeInvested, investedByYear, monthId, EF_WINDOW,
 } from "./cashflow";
 import { taxReport, bolloTitoli, latentTax, DEFAULT_TAX } from "./tax";
+// Estensione esplicita: su un disco che ignora le maiuscole (macOS, Windows)
+// "./Exposure" troverebbe prima exposure.js.
+import { Exposure, useExposure } from "./Exposure.jsx";
 import { apiFetch } from "./api";
 import { supabase } from "./supabaseClient";
 
@@ -1892,6 +1895,9 @@ const refreshGoldPrices = useCallback(async () => {
   const seriesColor = (i) => palette[i % palette.length];
   // I versamenti hanno il colore del primo slot, ricalibrato sul tema.
   const C_CONTRIB = palette[0];
+
+  // Composizione degli ETF da JustETF: si legge solo ad Analisi aperta.
+  const exposure = useExposure(assets, tab === "analysis");
 
   // Patrimonio in euro nel tempo (asse unico, valuta): il dato che si guarda per primo.
   const patrimonioData = useMemo(
@@ -3868,6 +3874,10 @@ const refreshGoldPrices = useCallback(async () => {
   // prodotto il risultato, come è cambiata la composizione.
   const renderAnalysis = () => (
     <div className="tab-content">
+      {/* ---- Società, settori e Paesi: non dipende dagli snapshot ---- */}
+      <Exposure source={exposure} grandTotal={grandTotal} palette={palette} dark={dark} fmt={fmt} readOnly={readOnly}
+        others={[goldTotal > 0 && "oro", totalCash > 0 && "liquidità", suTotal > 0 && "startup"].filter(Boolean)}/>
+
       {/* ---- Storico snapshot ---- */}
       {!readOnly && (
         <div className="section-card">
@@ -4903,7 +4913,7 @@ const refreshGoldPrices = useCallback(async () => {
     budget:       "Entrate e spese di ogni mese, e quanto puoi investire senza intaccare la riserva di liquidità.",
     portfolio:    "Ogni posizione con prezzo, peso e target: ETF, oro, Bitcoin, startup e liquidità.",
     transactions: "Acquisti, vendite e dividendi: il registro da cui si ricavano quantità e prezzo medio di carico.",
-    analysis:     "Rendimento, rischio, confronto e fisco, calcolati sullo storico mensile degli snapshot.",
+    analysis:     "Esposizione reale degli ETF, poi rendimento, rischio, confronto e fisco sullo storico mensile degli snapshot.",
     projection:   "Dove può arrivare il patrimonio con versamenti e rendimento costanti, e quanto regge ai prelievi.",
     rebalancing:  "Come dividere il budget del mese per riavvicinare i pesi ai target, senza mai vendere.",
     settings:     "Valori predefiniti personali, salvati sul tuo account a ogni modifica.",

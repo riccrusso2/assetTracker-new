@@ -48,6 +48,20 @@ create unique index if not exists portfolios_share_token_idx
   on public.portfolios (share_token) where share_token is not null;
 
 -- ─────────────────────────────────────────────────────────────
+-- Tabella: etf_exposure
+-- Archivio della composizione degli ETF letta da JustETF (prime 10 società,
+-- Paesi, settori). Nessun dato utente: una riga per ISIN, comune a tutti.
+-- La legge e la scrive solo il backend (server/exposure.js), che senza questa
+-- tabella funziona lo stesso ma rilegge tutto a ogni riavvio.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.etf_exposure (
+  isin       text        primary key,
+  data       jsonb       not null,
+  as_of      date,                            -- data di riferimento dichiarata dalla fonte
+  fetched_at timestamptz not null default now()
+);
+
+-- ─────────────────────────────────────────────────────────────
 -- Trigger: updated_at automatico su portfolios
 -- ─────────────────────────────────────────────────────────────
 create or replace function public.set_updated_at()
@@ -73,6 +87,9 @@ create trigger portfolios_set_updated_at
 -- ─────────────────────────────────────────────────────────────
 alter table public.portfolios enable row level security;
 alter table public.snapshots  enable row level security;
+-- Nessuna policy di proposito: con RLS attiva e zero policy la anon key non
+-- legge né scrive nulla, passa solo la service-role key del backend.
+alter table public.etf_exposure enable row level security;
 
 -- portfolios
 drop policy if exists portfolios_select on public.portfolios;

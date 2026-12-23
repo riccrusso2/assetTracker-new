@@ -19,6 +19,7 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "test:share": "node scripts/test-share.js",
+    "test:exposure": "node scripts/test-exposure.js",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

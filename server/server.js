@@ -7,6 +7,7 @@ const fetch   = require("node-fetch");
 const dns     = require("dns");
 const https   = require("https");
 const crypto  = require("crypto");
+const { createExposure, isValidIsin } = require("./exposure");
 
 // Railway/Alpine musl resolver intermittently returns ENOTFOUND for
 // api.gold-api.com (no retry on flaky authoritative NS). Resolve that
@@ -47,9 +48,9 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 0));
 // L'errore completo resta nei log del server, al client va un messaggio
 // generico. Prima `err.message` tornava in chiaro su tutti i percorsi 500,
 // route pubbliche comprese: da lì uscivano dettagli di Postgres/PostgREST.
-const fail = (res, err, ctx) => {
+const fail = (res, err, ctx, status = 500, message = "Errore interno del server") => {
   console.error(`[${new Date().toISOString()}] ${ctx}:`, err?.stack || err);
-  if (!res.headersSent) res.status(500).json({ error: "Errore interno del server" });
+  if (!res.headersSent) res.status(status).json({ error: message });
 };
 
 // ── Rate limit ────────────────────────────────────────────────
@@ -134,6 +135,7 @@ const DATA_DIR       = path.join(__dirname, "../data");
 const SNAPSHOTS_FILE = path.join(DATA_DIR, "snapshots.json");
 const CONFIG_FILE    = path.join(DATA_DIR, "config.json");
 const SHARE_FILE     = path.join(DATA_DIR, "share.json");
+const EXPOSURE_FILE  = path.join(DATA_DIR, "exposure.json");
 
 if (!useSupabase) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -333,6 +335,27 @@ app.get("/api/quote", rateLimit("quote", 60), async (req, res) => {
     }));
   } catch (err) {
     fail(res, err, `GET /api/quote isin=${isin}`);
+  }
+});
+
+// ── Composizione degli ETF (pubblico, nessun dato utente) ─────
+// Prime 10 società, Paesi e settori di un ETF: lettura, controlli e archivio
+// stanno in exposure.js. Pubblico come /api/quote, e serve anche alla vista
+// condivisa: dice com'è fatto un fondo, non chi lo possiede.
+const getExposure = createExposure({ fetch, supabase, file: EXPOSURE_FILE, writeJsonAtomic });
+
+app.get("/api/exposure", rateLimit("exposure", 60), async (req, res) => {
+  const isin = String(req.query.isin || "").trim().toUpperCase();
+  if (!isin) return res.status(400).json({ error: "Missing ISIN" });
+  if (!ISIN_RE.test(isin) || !isValidIsin(isin)) return res.status(400).json({ error: "ISIN non valido" });
+
+  try {
+    const { v, ...data } = await getExposure(isin, { refresh: req.query.refresh === "1" });
+    res.json(data);
+  } catch (err) {
+    const message = "Composizione dell'ETF non disponibile al momento";
+    if (err.known) return res.status(502).json({ error: message }); // già nei log
+    fail(res, err, `GET /api/exposure isin=${isin}`, 502, message);
   }
 });
 
