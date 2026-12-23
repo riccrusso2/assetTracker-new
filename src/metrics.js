@@ -405,6 +405,19 @@ export const depletionYear = (data) => {
   return hit ? hit.year : null;
 };
 
+// Posizioni chiuse: asset posseduti in passato che nell'ultimo snapshot non ci
+// sono più o sono a quantità zero. Si guarda l'ultimo snapshot e non la config
+// perché ha la quantità derivata dai movimenti anche nella vista condivisa, dove
+// il registro non arriva. Un asset mai posseduto (quantità sempre 0) non è una
+// posizione chiusa: è un tracker di prezzo, e resta in grafico.
+export const closedKeys = (snapshots) => {
+  const heldIn = (s) => (s?.assets || [])
+    .filter((a) => !isSynthetic(a) && (a.quantity || a.value))
+    .map(snapKey);
+  const now = new Set(heldIn(snapshots.at(-1)));
+  return new Set(snapshots.flatMap(heldIn).filter((k) => !now.has(k)));
+};
+
 // Confronto con un riferimento: patrimonio e benchmark riportati entrambi a 100
 // sul primo snapshot. Il patrimonio usa l'indice dei rendimenti (netto dai
 // versamenti), altrimenti si confronterebbe la capacità di risparmio con

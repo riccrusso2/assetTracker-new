@@ -36,7 +36,7 @@ import {
   calcCAGR, calcVolatility, calcMaxDrawdown, calcSharpe, calcSortino, calcReturns,
   riskQuality, buildHistory, drawdownSeries, allocationOverTime,
   contributionByAsset, monthlyReturnsGrid, benchmarkSeries, OBS_RELIABLE,
-  projectionScenarios, projectionCapital, depletionYear, syntheticRows, isSynthetic, syntheticLabel,
+  projectionScenarios, projectionCapital, depletionYear, syntheticRows, isSynthetic, syntheticLabel, closedKeys,
   SYNTHETIC_RESIDUAL, PERIODS, sliceSnapshots, periodReturn, growthAttribution,
 } from "./metrics";
 import {
@@ -1879,6 +1879,14 @@ const refreshGoldPrices = useCallback(async () => {
   const { data: snapshotChartData, assetIds, allIds } =
     useMemo(() => buildChartData(snapshots), [snapshots]);
 
+  // Il grafico base 100 mostra solo ciò che è ancora in portafoglio. Lo storico
+  // resta intero in `assetIds`/`allIds`; `slot` è la posizione originale, così
+  // togliere una serie non cambia il colore delle altre.
+  const priceSeries = useMemo(() => {
+    const closed = closedKeys(snapshots);
+    return assetIds.map((id, slot) => ({ id, slot })).filter(({ id }) => !closed.has(id));
+  }, [snapshots, assetIds]);
+
   // Palette del tema corrente. Lo slot dipende dalla posizione dell'asset, non dal suo valore.
   const palette = dark ? PALETTE_DARK : PALETTE_LIGHT;
   const seriesColor = (i) => palette[i % palette.length];
@@ -2780,9 +2788,9 @@ const refreshGoldPrices = useCallback(async () => {
                         <YAxis {...Y_AXIS} tickFormatter={(v) => v + ""} domain={["auto","auto"]} width={44}/>
                         <ReTooltip content={<SnapshotTooltip snapshots={snapshots}/>} cursor={CURSOR_LINE}/>
                         <ReferenceLine y={100} stroke="var(--chart-axis)"/>
-                        {assetIds.map((id, i) => (
+                        {priceSeries.map(({ id, slot }) => (
                           <Line key={id} type="monotone" dataKey={id} name={assetNameMap[id] || id}
-                            stroke={seriesColor(i)} strokeDasharray={seriesDash(i)}
+                            stroke={seriesColor(slot)} strokeDasharray={seriesDash(slot)}
                             strokeWidth={focusedLine === id ? 3 : 2}
                             strokeOpacity={focusedLine && focusedLine !== id ? 0.15 : 1}
                             dot={snapshotChartData.length === 1 ? { r: 4 } : false}
@@ -2792,13 +2800,13 @@ const refreshGoldPrices = useCallback(async () => {
                     </ResponsiveContainer>
                   </div>
                   <div className="snapshot-legend">
-                    {assetIds.map((id, i) => (
+                    {priceSeries.map(({ id, slot }) => (
                       <button key={id} className={`legend-item ${hiddenLines.has(id) ? "legend-item--hidden" : ""}`}
                         onClick={() => toggleLine(id)} aria-pressed={!hiddenLines.has(id)}
                         onMouseEnter={() => setFocusedLine(id)} onMouseLeave={() => setFocusedLine(null)}
                         onFocus={() => setFocusedLine(id)} onBlur={() => setFocusedLine(null)}>
-                        <span className={`legend-line ${seriesDash(i) ? "legend-line--dashed" : ""}`}
-                          style={{ color: seriesColor(i) }}/>
+                        <span className={`legend-line ${seriesDash(slot) ? "legend-line--dashed" : ""}`}
+                          style={{ color: seriesColor(slot) }}/>
                         {assetNameMap[id] || id}
                       </button>
                     ))}

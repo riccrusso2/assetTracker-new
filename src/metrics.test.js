@@ -1,7 +1,7 @@
 import {
   calcReturns, calcCAGR, calcVolatility, calcMaxDrawdown, calcSharpe, calcSortino,
   riskQuality, buildHistory, drawdownSeries, allocationOverTime,
-  contributionByAsset, monthlyReturnsGrid, benchmarkSeries,
+  contributionByAsset, monthlyReturnsGrid, benchmarkSeries, closedKeys,
   MIN_OBS_RATIO,
   syntheticRows, isSynthetic, syntheticLabel, SYNTHETIC_RESIDUAL,
   sliceSnapshots, periodReturn, growthAttribution,
@@ -535,4 +535,24 @@ describe("projectionCapital", () => {
     expect(c.contributed).toBe(7000);
     expect(c.withdrawn).toBe(0);
   });
+});
+
+// ====================== posizioni chiuse ======================
+
+test("chiuso è ciò che si possedeva e nell'ultimo snapshot non c'è più", () => {
+  const snaps = [
+    snap("Gen", 2026, 1, 0, [pos("Tenuto", 10, 1), pos("Rimosso", 10, 1), pos("Venduto", 10, 1), pos("Tracker", 10, 0)]),
+    snap("Feb", 2026, 2, 0, [pos("Tenuto", 11, 1), pos("Venduto", 11, 0), pos("Tracker", 11, 0), pos("Nuovo", 5, 1)]),
+  ];
+  expect([...closedKeys(snaps)].sort()).toEqual(["rimosso", "venduto"]);
+  expect(closedKeys([]).size).toBe(0);
+});
+
+test("un asset venduto e ricomprato non è chiuso, e le righe sintetiche non contano", () => {
+  const snaps = [
+    snap("Gen", 2026, 1, 0, [pos("A", 10, 1), ...syntheticRows({ totalCash: 100 })]),
+    snap("Feb", 2026, 2, 0, []),
+    snap("Mar", 2026, 3, 0, [pos("A", 12, 2)]),
+  ];
+  expect(closedKeys(snaps).size).toBe(0);
 });

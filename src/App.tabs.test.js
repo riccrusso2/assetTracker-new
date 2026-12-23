@@ -334,3 +334,18 @@ test("la vista condivisa non mostra la tab Bilancio", async () => {
 
   expect(screen.queryByRole("button", { name: /Bilancio/i })).not.toBeInTheDocument();
 });
+
+test("il grafico base 100 non mostra gli asset usciti dal portafoglio", async () => {
+  const em = (quantity) => ({ id: "x9", name: "iShares MSCI EM IMI", price: 30, quantity, value: 30 * quantity });
+  const snaps = SNAPSHOTS.map((s, i) => (i < 2 ? { ...s, assets: [em(10), ...s.assets] } : s));
+  apiFetch.mockImplementation((path) => {
+    if (path === "/api/config")    return ok(CONFIG);
+    if (path === "/api/snapshots") return ok(snaps);
+    return ok({});
+  });
+  window.location.hash = "";
+  render(<App />);
+  await openTab("Overview");
+  await waitFor(() => expect(document.querySelectorAll(".snapshot-legend .legend-item")).toHaveLength(1));
+  expect(document.querySelector(".snapshot-legend")).toHaveTextContent("Globale");
+});
